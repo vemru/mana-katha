@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.vercel/
 out/
 next-env.d.ts
 *.tsbuildinfo
@@ -7,3 +8,4 @@ next-env.d.ts
 !.env.example
 *.local
 .DS_Store
+.vercel

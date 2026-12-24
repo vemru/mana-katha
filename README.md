@@ -6,7 +6,7 @@
 
 - **Hackathon:** Sarvam Year-End Hackathon (25–30 Dec 2026)
 - **Track:** Call Family More
-- **Status:** Day 1 prototype built locally (25 Dec 2026, not deployed, no repo pushed yet): tap photo → Telugu spoken prompt → record → original saved in IndexedDB → mock (no key) or real Saaras transcript → playback + search. Real-phone mic + real-key Saaras still unverified.
+- **Status:** Day 1 prototype live at https://mana-katha.vercel.app (public repo: github.com/vemru/mana-katha): tap photo → Telugu spoken prompt → record → original saved in IndexedDB → mock (no key) or real Saaras transcript → playback + search. Real-phone mic + real-key Saaras still unverified.
 
 ## The problem
 Family photos and voice notes live in separate apps, buried under WhatsApp forwards, with no lasting story attached. Meanwhile, across generations and migration, children often half-understand their mother tongue and miss the cultural meaning behind words, customs, and old photographs — leaving mothers to translate their own culture over and over.
@@ -42,8 +42,8 @@ Family photos and voice notes live in separate apps, buried under WhatsApp forwa
 - **Run (dev):** `npm run dev` → http://localhost:3000
 - **Run (prod):** `npm run build && PORT=3717 npm run start` → http://localhost:3717
 - **Environment:** copy `.env.example` to `.env.local` and set `SARVAM_API_KEY=` only if you want real Saaras transcripts. With no key, `/api/transcribe` returns a clearly labelled mock transcript so the loop is testable. Never commit `.env.local`.
-- **Phone mic test:** browsers only allow microphone on `localhost` or HTTPS. Test recording on this laptop via localhost now. For a real phone, an HTTPS URL is needed (the planned free Vercel deploy — not done yet); opening `http://<lan-ip>:3000` on the phone loads the page but Chrome blocks the mic there.
-- **Live demo URL:** TBD (deploy is a later step; nothing deployed/pushed for the prototype).
+- **Phone mic test:** browsers only allow microphone on `localhost` or HTTPS. Open https://mana-katha.vercel.app on the phone (HTTPS), allow the microphone, tap a photo → Tell a story. (Plain `http://<lan-ip>:3000` on a phone loads the page but Chrome blocks the mic there.)
+- **Live demo URL:** https://mana-katha.vercel.app (Vercel Hobby, ₹0; mock transcript mode — no Sarvam key set).
 
 ## Privacy & safety
 - Private per-family space; expiring, revocable invite links redeemed on button press (`HttpOnly` cookie).
