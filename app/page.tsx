@@ -353,15 +353,10 @@ export default function Home() {
       setElapsedSec(0);
       setChapter(1);
       setSelectedId(card.id);
-
-      // 1) Spoken Telugu prompt; recording starts ONLY after it ends or is skipped.
       setPhase("prompting");
-      await speakTelugu(card.promptTe, true);
-      if (manualStopRef.current && recorderRef.current == null && !streamRef.current) {
-        // cancelled during prompt — nothing started yet, just reset below via flow
-      }
 
-      // 2) Microphone (permission prompt appears here).
+      // 1) Ask for the mic on the tap itself. Phones (especially iOS Safari)
+      // drop getUserMedia if it runs only after the spoken prompt ends.
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -375,14 +370,9 @@ export default function Home() {
         return;
       }
       streamRef.current = stream;
-      mimeRef.current = pickMimeType();
-      peakRef.current = 0;
-      finishedChaptersRef.current = [];
-      shouldRecordRef.current = true;
-      manualStopRef.current = false;
-      startedAtRef.current = Date.now();
 
-      // Silence level tracking (gentle retry if nothing was heard).
+      // Start the level meter while the tap gesture is still fresh (iOS).
+      peakRef.current = 0;
       try {
         const ctx = new AudioContext();
         audioCtxRef.current = ctx;
@@ -405,6 +395,15 @@ export default function Home() {
       } catch {
         /* level tracking is best-effort */
       }
+
+      // 2) Spoken Telugu prompt; recording starts ONLY after it ends or is skipped.
+      await speakTelugu(card.promptTe, true);
+
+      mimeRef.current = pickMimeType();
+      finishedChaptersRef.current = [];
+      shouldRecordRef.current = true;
+      manualStopRef.current = false;
+      startedAtRef.current = Date.now();
 
       setPhase("recording");
       elapsedTimerRef.current = setInterval(() => {
