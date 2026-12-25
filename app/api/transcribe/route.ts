@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { saarasLanguageHint } from "@/lib/languages";
 
 // Server-side only. SARVAM_API_KEY lives in env, never in browser or repo.
 // No key -> clearly labelled mock so the recorder loop is testable tonight.
@@ -11,10 +12,12 @@ const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 
 export async function POST(req: NextRequest) {
   let file: File | null = null;
+  let languageHint = saarasLanguageHint(undefined);
   try {
     const form = await req.formData();
     const f = form.get("file");
     if (f instanceof File) file = f;
+    languageHint = saarasLanguageHint(form.get("language_code"));
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
@@ -39,6 +42,7 @@ export async function POST(req: NextRequest) {
   upstream.append("file", file, file.name || "recording.webm");
   upstream.append("model", "saaras:v4");
   upstream.append("mode", "transcribe");
+  upstream.append("language_code", languageHint);
 
   let res: Response;
   try {

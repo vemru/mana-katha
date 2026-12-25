@@ -2,6 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAllStories, saveStory, type SavedStory } from "@/lib/db";
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  getLanguage,
+  promptText,
+  readStoredLanguage,
+  storeLanguage,
+  type PromptKind,
+} from "@/lib/languages";
 
 /* ------------------------------------------------------------------ */
 /* Prototype placeholder cards — CSS/SVG only. No real family photos,  */
@@ -15,17 +24,12 @@ interface CardDef {
   relation: string;
   bg: string;
   silhouette: string;
-  promptTe: string;
 }
 
-const TE_PROMPT = "నమస్తే! ఈ ఫోటో గురించి మీ కథ చెప్పండి.";
-const TE_RETRY_SILENT = "క్షమించండి, శబ్దం వినిపించలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.";
-const TE_RETRY_MIC = "క్షమించండి. మైక్రోఫోన్ అనుమతి కావాలి. దయచేసి మళ్లీ ప్రయత్నించండి.";
-
 const CARDS: CardDef[] = [
-  { id: "elder-1", name: "Elder One", relation: "Family elder", bg: "#f59e0b", silhouette: "#92400e", promptTe: TE_PROMPT },
-  { id: "elder-2", name: "Elder Two", relation: "Family elder", bg: "#0ea5e9", silhouette: "#075985", promptTe: TE_PROMPT },
-  { id: "elder-3", name: "Elder Three", relation: "Family elder", bg: "#34d399", silhouette: "#065f46", promptTe: TE_PROMPT },
+  { id: "elder-1", name: "Elder One", relation: "Family elder", bg: "#f59e0b", silhouette: "#92400e" },
+  { id: "elder-2", name: "Elder Two", relation: "Family elder", bg: "#0ea5e9", silhouette: "#075985" },
+  { id: "elder-3", name: "Elder Three", relation: "Family elder", bg: "#34d399", silhouette: "#065f46" },
 ];
 
 const CHAPTER_MS = 27_000;
@@ -94,6 +98,8 @@ export default function Home() {
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [languageCode, setLanguageCode] = useState(DEFAULT_LANGUAGE);
+  const [promptSource, setPromptSource] = useState<"bulbul" | "speech" | null>(null);
 
   // Recording refs (recorder/stream must survive re-renders untouched).
   const streamRef = useRef<MediaStream | null>(null);
@@ -110,6 +116,8 @@ export default function Home() {
   const levelTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const promptResolveRef = useRef<(() => void) | null>(null);
+  const promptAudioRef = useRef<HTMLAudioElement | null>(null);
+  const languageRef = useRef(DEFAULT_LANGUAGE);
 
   // Playback refs.
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -135,6 +143,12 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    const stored = readStoredLanguage();
+    languageRef.current = stored;
+    setLanguageCode(stored);
+  }, []);
+
   /* Warm up speech voices (Chrome loads them async) + cleanup. */
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -145,6 +159,7 @@ export default function Home() {
     return () => {
       window.speechSynthesis.removeEventListener?.("voiceschanged", warm);
       window.speechSynthesis.cancel();
+      promptAudioRef.current?.pause();
       stopTracksAndTimers();
       for (const urls of urlsMap.values()) urls.forEach((u) => URL.revokeObjectURL(u));
       urlsMap.clear();
@@ -154,6 +169,7 @@ export default function Home() {
   const selected = CARDS.find((c) => c.id === selectedId) ?? null;
   const selectedStory = selectedId ? stories[selectedId] : undefined;
   const busy = phase !== "idle";
+  const language = getLanguage(languageCode);
 
   const scrollPanelIntoView = useCallback(() => {
     requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
@@ -167,8 +183,7 @@ export default function Home() {
     scrollPanelIntoView();
   }
 
-  /* ---------------- Telugu spoken prompt (prototype stand-in for Bulbul) ---------------- */
-  const speakTelugu = useCallback((text: string, awaitEnd: boolean): Promise<void> => {
+  const speakBrowser = useCallback((text: string, lang: string, awaitEnd: boolean): Promise<void> => {
     return new Promise((resolve) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         resolve();
@@ -178,33 +193,104 @@ export default function Home() {
       const finish = () => {
         if (settled) return;
         settled = true;
-        clearTimeout(fallback);
+        clearTimeout(fallbackTimer);
         if (promptResolveRef.current === finish) promptResolveRef.current = null;
         resolve();
       };
-      const fallback = setTimeout(finish, 8000); // never hang the elder flow on TTS
+      const fallbackTimer = setTimeout(finish, 8000); // never hang the elder flow on TTS
       try {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = "te-IN";
+        u.lang = lang;
         u.rate = 0.9;
         u.onend = finish;
         u.onerror = finish;
         if (awaitEnd) promptResolveRef.current = finish;
         window.speechSynthesis.speak(u);
-        if (!awaitEnd) {
-          // Fire-and-forget retry prompts: let finish happen naturally via fallback/onend.
-        }
       } catch {
         finish();
       }
     });
   }, []);
 
+  const playBulbulClip = useCallback((blob: Blob, awaitEnd: boolean): Promise<void> => {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      promptAudioRef.current = audio;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        audio.pause();
+        URL.revokeObjectURL(url);
+        if (promptAudioRef.current === audio) promptAudioRef.current = null;
+        if (promptResolveRef.current === finish) promptResolveRef.current = null;
+        resolve();
+      };
+      const fallbackTimer = setTimeout(finish, 12000);
+      audio.onended = finish;
+      audio.onerror = finish;
+      if (awaitEnd) promptResolveRef.current = finish;
+      void audio.play().catch(finish);
+      if (!awaitEnd) {
+        /* retry prompts still resolve via onended / timeout */
+      }
+    });
+  }, []);
+
+  /* Bulbul first; browser speechSynthesis if the route is unavailable. Elder flow never blocks. */
+  const speakPrompt = useCallback(
+    async (kind: PromptKind, awaitEnd: boolean): Promise<void> => {
+      const lang = getLanguage(languageRef.current);
+      const text = promptText(lang.code, kind);
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        try {
+          const res = await fetch("/api/prompt", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ language_code: lang.code, kind }),
+            signal: ctrl.signal,
+          });
+          const type = res.headers.get("content-type") ?? "";
+          if (res.ok && type.includes("audio")) {
+            const blob = await res.blob();
+            if (blob.size > 0) {
+              setPromptSource("bulbul");
+              await playBulbulClip(blob, awaitEnd);
+              return;
+            }
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch {
+        /* fall through to browser speech */
+      }
+      setPromptSource("speech");
+      await speakBrowser(text, lang.speechLang, awaitEnd);
+    },
+    [playBulbulClip, speakBrowser],
+  );
+
   const skipPrompt = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    const clip = promptAudioRef.current;
+    if (clip) {
+      clip.pause();
+      promptAudioRef.current = null;
+    }
     promptResolveRef.current?.();
   }, []);
+
+  function chooseLanguage(code: string) {
+    const next = storeLanguage(code);
+    languageRef.current = next;
+    setLanguageCode(next);
+  }
 
   /* ---------------- playback of the ORIGINAL voice ---------------- */
   function stopPlayback() {
@@ -311,6 +397,7 @@ export default function Home() {
         const file = new File([blob], `chapter-${i + 1}.${ext}`, { type: blob.type || story.mimeType || "audio/webm" });
         const form = new FormData();
         form.append("file", file);
+        form.append("language_code", languageRef.current);
         const res = await fetch("/api/transcribe", { method: "POST", body: form });
         const data = (await res.json().catch(() => null)) as
           | { transcript?: string; mock?: boolean; error?: string }
@@ -364,9 +451,9 @@ export default function Home() {
         setPhase("idle");
         setNotice({
           kind: "mic_denied",
-          text: "Microphone permission is needed to record. Please allow the microphone, then tap Try again. · మైక్రోఫోన్ అనుమతి కావాలి.",
+          text: `Microphone permission is needed to record. Please allow the microphone, then tap Try again. · ${getLanguage(languageRef.current).ui.tryAgain}`,
         });
-        void speakTelugu(TE_RETRY_MIC, false);
+        void speakPrompt("retry_mic", false);
         return;
       }
       streamRef.current = stream;
@@ -396,8 +483,9 @@ export default function Home() {
         /* level tracking is best-effort */
       }
 
-      // 2) Spoken Telugu prompt; recording starts ONLY after it ends or is skipped.
-      await speakTelugu(card.promptTe, true);
+      // 2) Spoken prompt in the elder's language; recording starts ONLY after it ends or is skipped.
+      setPromptSource(null);
+      await speakPrompt("story", true);
 
       mimeRef.current = pickMimeType();
       finishedChaptersRef.current = [];
@@ -429,7 +517,7 @@ export default function Home() {
       if (chapters.length === 0) {
         setPhase("idle");
         setNotice({ kind: "error", text: "No audio was captured. Please tap Tell a story and try again." });
-        void speakTelugu(TE_RETRY_SILENT, false);
+        void speakPrompt("retry_silent", false);
         return;
       }
 
@@ -465,7 +553,7 @@ export default function Home() {
           kind: "too_short",
           text: "Your voice was saved, but it was very short. Please tap Tell a story and speak a little longer.",
         });
-        void speakTelugu(TE_RETRY_SILENT, false);
+        void speakPrompt("retry_silent", false);
         return;
       }
       if (warning === "silent") {
@@ -473,7 +561,7 @@ export default function Home() {
           kind: "silent",
           text: "Your recording was saved, but it sounded very quiet. Please tap Tell a story and try again, closer to the phone.",
         });
-        void speakTelugu(TE_RETRY_SILENT, false);
+        void speakPrompt("retry_silent", false);
       } else {
         setNotice({ kind: "saved", text: "Saved. Your voice is safe on this photo." });
       }
@@ -481,7 +569,7 @@ export default function Home() {
       // 5) Only now: AI transcript (mock when no server key; real Saaras when key set).
       await transcribeStory(story);
     },
-    [busy, recordOneChapter, speakTelugu, transcribeStory],
+    [busy, recordOneChapter, speakPrompt, transcribeStory],
   );
 
   const stopRecording = useCallback(() => {
@@ -504,7 +592,7 @@ export default function Home() {
     <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6">
       <header className="text-center">
         <h1 className="text-5xl font-extrabold tracking-tight text-amber-900">Mana Katha</h1>
-        <p className="mt-3 text-2xl font-semibold text-stone-800">Tap a photo · ఫోటోను తాకండి</p>
+        <p className="mt-3 text-2xl font-semibold text-stone-800">Tap a photo · {language.ui.tapPhoto}</p>
         <p className="mt-1 text-lg text-stone-600">Tap a photo, then tell its story in your own voice.</p>
       </header>
 
@@ -540,7 +628,7 @@ export default function Home() {
                 <span className="mt-1 block text-xl text-stone-700">{card.relation}</span>
                 {hasStory && (
                   <span className="mt-3 inline-block rounded-full bg-green-700 px-4 py-2 text-lg font-bold text-white">
-                    ✓ Has a story · కథ ఉంది
+                    ✓ Has a story · {language.ui.hasStory}
                   </span>
                 )}
                 {story && (
@@ -581,7 +669,7 @@ export default function Home() {
                   onClick={() => void startRecordFlow(selected)}
                   className="mt-4 block min-h-16 w-full rounded-2xl bg-amber-800 px-6 text-2xl font-bold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
                 >
-                  Try again · మళ్లీ ప్రయత్నించండి
+                  Try again · {language.ui.tryAgain}
                 </button>
               )}
             </div>
@@ -590,13 +678,18 @@ export default function Home() {
           {phase === "prompting" && (
             <div className="mt-6">
               <p className="text-3xl font-bold text-stone-900">Listen… get ready to talk.</p>
-              <p className="mt-1 text-xl text-stone-600">వినండి… మాట్లాడటానికి సిద్ధంగా ఉండండి.</p>
+              <p className="mt-1 text-xl text-stone-600">
+                {language.ui.listenPrompt} {language.ui.getReady}
+              </p>
+              {promptSource === "bulbul" && (
+                <p className="mt-2 text-base font-semibold text-stone-500">AI-generated voice</p>
+              )}
               <button
                 type="button"
                 onClick={skipPrompt}
                 className="mt-5 min-h-20 w-full rounded-2xl bg-stone-800 px-6 text-3xl font-bold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700"
               >
-                Skip listening · దాటవేయండి
+                Skip listening · {language.ui.skip}
               </button>
             </div>
           )}
@@ -612,7 +705,7 @@ export default function Home() {
                 onClick={stopRecording}
                 className="mt-5 min-h-24 w-full rounded-2xl bg-red-700 px-6 text-4xl font-extrabold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
               >
-                Stop · ఆపండి
+                Stop · {language.ui.stop}
               </button>
             </div>
           )}
@@ -632,7 +725,9 @@ export default function Home() {
                     onClick={() => togglePlay(selected.id)}
                     className="min-h-24 w-full rounded-2xl bg-green-700 px-6 text-4xl font-extrabold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
                   >
-                    {playingId === selected.id && isPlaying ? "Stop listening · ఆపండి" : "▶ Listen to story · కథ వినండి"}
+                    {playingId === selected.id && isPlaying
+                      ? `Stop listening · ${language.ui.stop}`
+                      : `▶ Listen to story · ${language.ui.listenStory}`}
                   </button>
                   <p className="mt-3 text-lg font-semibold text-stone-700">{statusLabel(selectedStory)}</p>
                   {selectedStory.audioWarning && (
@@ -656,7 +751,7 @@ export default function Home() {
                       onClick={() => void transcribeStory(selectedStory)}
                       className="mt-4 min-h-16 w-full rounded-2xl bg-stone-800 px-6 text-2xl font-bold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700"
                     >
-                      Retry transcript · మళ్లీ ప్రయత్నించండి
+                      Retry transcript · {language.ui.tryAgain}
                     </button>
                   )}
                 </div>
@@ -667,7 +762,7 @@ export default function Home() {
                 onClick={() => void startRecordFlow(selected)}
                 className="mt-6 min-h-24 w-full rounded-2xl bg-amber-700 px-6 text-4xl font-extrabold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
               >
-                🎙 Tell a story · కథ చెప్పండి
+                🎙 Tell a story · {language.ui.tellStory}
               </button>
               {selectedStory && (
                 <p className="mt-2 text-base text-stone-500">Recording again replaces the previous story on this photo (prototype).</p>
@@ -695,9 +790,33 @@ export default function Home() {
         }}
       />
 
-      {/* Young side: find a story by name or transcript word */}
-      <section aria-label="Find a story" className="mt-12 border-t-4 border-stone-300 pt-6">
-        <label htmlFor="story-search" className="text-xl font-bold text-stone-800">
+      {/* Young side: language setup + find a story. Elder home stays tap-and-talk only. */}
+      <section aria-label="Young side setup" className="mt-12 border-t-4 border-stone-300 pt-6">
+        <p className="text-xl font-bold text-stone-800">Young side · Elder language</p>
+        <p className="mt-1 text-base text-stone-600">
+          Choose the language for the spoken prompt. Saved on this device. Default is Telugu.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Elder language">
+          {LANGUAGES.map((lang) => {
+            const selectedLang = languageCode === lang.code;
+            return (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => chooseLanguage(lang.code)}
+                aria-pressed={selectedLang}
+                className={`min-h-16 rounded-2xl border-4 px-3 py-3 text-left focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700 ${
+                  selectedLang ? "border-amber-800 bg-amber-100" : "border-stone-300 bg-white"
+                }`}
+              >
+                <span className="block text-xl font-extrabold text-stone-900">{lang.nativeName}</span>
+                <span className="block text-sm font-semibold text-stone-600">{lang.englishName}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <label htmlFor="story-search" className="mt-8 block text-xl font-bold text-stone-800">
           Young side · Find a story
         </label>
         <input
