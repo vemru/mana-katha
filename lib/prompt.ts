@@ -1,3 +1,4 @@
+import { DEMO_STORY } from "./demo-story.ts";
 import {
   getLanguage,
   isPromptKind,
@@ -99,16 +100,18 @@ export async function handlePromptRequest(req: Request, deps: PromptHandlerDeps)
   if (payload.text !== undefined) {
     return Response.json({ error: "Prompt text is chosen by the server." }, { status: 400 });
   }
-  if (!isSupportedLanguage(payload.language_code)) {
+  const isDemoStory = payload.kind === "demo_story";
+  if (!isDemoStory && !isSupportedLanguage(payload.language_code)) {
     return Response.json({ error: "Unsupported language." }, { status: 400 });
   }
   const kind: PromptKind = isPromptKind(payload.kind) ? payload.kind : "story";
-  if (payload.kind !== undefined && !isPromptKind(payload.kind)) {
+  if (payload.kind !== undefined && !isDemoStory && !isPromptKind(payload.kind)) {
     return Response.json({ error: "Unknown prompt kind." }, { status: 400 });
   }
 
-  const language = getLanguage(payload.language_code);
-  const text = promptText(language.code, kind);
+  // Demo Listen always speaks the locked Telugu seed, even if the picker is another language.
+  const language = isDemoStory ? getLanguage(DEMO_STORY.languageCode) : getLanguage(payload.language_code);
+  const text = isDemoStory ? DEMO_STORY.transcript : promptText(language.code, kind);
   const key = cacheKey(language.code, text);
   const hit = cache.get(key);
   if (hit) return audioResponse(hit, true);

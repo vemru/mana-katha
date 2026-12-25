@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fileForSaaras } from "@/lib/audio-format";
+import {
+  DEMO_STORY,
+  cardHasVisibleStory,
+  demoSearchText,
+  demoStoryForCard,
+  personStoryView,
+  textMatchesQuery,
+} from "@/lib/demo-story";
 import { getAllStories, saveStory, type SavedStory } from "@/lib/db";
 import {
   DEFAULT_LANGUAGE,
@@ -104,6 +112,7 @@ export default function Home() {
   const [loadError, setLoadError] = useState(false);
   const [languageCode, setLanguageCode] = useState(DEFAULT_LANGUAGE);
   const [promptSource, setPromptSource] = useState<"bulbul" | "speech" | null>(null);
+  const [demoVoiceSource, setDemoVoiceSource] = useState<"bulbul" | "speech" | null>(null);
 
   // Recording refs (recorder/stream must survive re-renders untouched).
   const streamRef = useRef<MediaStream | null>(null);
@@ -170,6 +179,7 @@ export default function Home() {
 
   const selected = CARDS.find((c) => c.id === selectedId) ?? null;
   const selectedStory = selectedId ? stories[selectedId] : undefined;
+  const selectedView = selectedId ? personStoryView(selectedId, selectedStory) : null;
   const busy = phase !== "idle";
   const language = getLanguage(languageCode);
 
@@ -187,7 +197,7 @@ export default function Home() {
     setNotice(null);
   }
 
-  const speakBrowser = useCallback((text: string, lang: string, awaitEnd: boolean): Promise<void> => {
+  const speakBrowser = useCallback((text: string, lang: string, awaitEnd: boolean, timeoutMs = 8000): Promise<void> => {
     return new Promise((resolve) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         resolve();
@@ -201,7 +211,7 @@ export default function Home() {
         if (promptResolveRef.current === finish) promptResolveRef.current = null;
         resolve();
       };
-      const fallbackTimer = setTimeout(finish, 8000); // never hang the elder flow on TTS
+      const fallbackTimer = setTimeout(finish, timeoutMs); // never hang the elder flow on TTS
       try {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
@@ -217,7 +227,7 @@ export default function Home() {
     });
   }, []);
 
-  const playBulbulClip = useCallback((blob: Blob, awaitEnd: boolean): Promise<void> => {
+  const playBulbulClip = useCallback((blob: Blob, awaitEnd: boolean, timeoutMs = 12000): Promise<void> => {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -233,7 +243,7 @@ export default function Home() {
         if (promptResolveRef.current === finish) promptResolveRef.current = null;
         resolve();
       };
-      const fallbackTimer = setTimeout(finish, 12000);
+      const fallbackTimer = setTimeout(finish, timeoutMs);
       audio.onended = finish;
       audio.onerror = finish;
       if (awaitEnd) promptResolveRef.current = finish;
@@ -304,10 +314,18 @@ export default function Home() {
       a.removeAttribute("src");
       a.load();
     }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    const clip = promptAudioRef.current;
+    if (clip) {
+      clip.pause();
+      promptAudioRef.current = null;
+    }
+    promptResolveRef.current?.();
     playingIdRef.current = null;
     playIndexRef.current = 0;
     setPlayingId(null);
     setIsPlaying(false);
+    setDemoVoiceSource(null);
   }
 
   function playNextChapter() {
@@ -339,6 +357,48 @@ export default function Home() {
     setPlayingId(cardId);
     setIsPlaying(true);
     playNextChapter();
+  }
+
+  async function toggleDemoListen() {
+    if (playingIdRef.current === "demo-story" && isPlaying) {
+      stopPlayback();
+      return;
+    }
+    stopPlayback();
+    playingIdRef.current = "demo-story";
+    setPlayingId("demo-story");
+    setIsPlaying(true);
+    setDemoVoiceSource(null);
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      try {
+        const res = await fetch("/api/prompt", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ language_code: DEMO_STORY.languageCode, kind: "demo_story" }),
+          signal: ctrl.signal,
+        });
+        const type = res.headers.get("content-type") ?? "";
+        if (res.ok && type.includes("audio")) {
+          const blob = await res.blob();
+          if (blob.size > 0 && playingIdRef.current === "demo-story") {
+            setDemoVoiceSource("bulbul");
+            await playBulbulClip(blob, true, 45000);
+            if (playingIdRef.current === "demo-story") stopPlayback();
+            return;
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      /* fall through to browser speech */
+    }
+    if (playingIdRef.current !== "demo-story") return;
+    setDemoVoiceSource("speech");
+    await speakBrowser(DEMO_STORY.transcript, DEMO_STORY.speechLang, true, 45000);
+    if (playingIdRef.current === "demo-story") stopPlayback();
   }
 
   /* ---------------- recording ---------------- */
@@ -587,12 +647,13 @@ export default function Home() {
   }, []);
 
   /* ---------------- search (young side) ---------------- */
-  const q = search.trim().toLowerCase();
+  const q = search.trim();
   const visibleCards = CARDS.filter((card) => {
     if (!q) return true;
     const story = stories[card.id];
-    if (!story) return false;
-    return card.name.toLowerCase().includes(q) || (story.transcript ?? "").toLowerCase().includes(q);
+    if (!cardHasVisibleStory(card.id, story)) return false;
+    const hay = [card.name, story?.transcript ?? "", demoStoryForCard(card.id) ? demoSearchText() : ""].join(" ");
+    return textMatchesQuery(q, hay);
   });
 
   return (
@@ -615,14 +676,15 @@ export default function Home() {
           <section aria-label="Family photos" className="mt-10 grid items-stretch gap-6 sm:grid-cols-3">
             {visibleCards.map((card) => {
               const story = stories[card.id];
-              const hasStory = !!story && story.chapters.length > 0;
+              const hasStory = cardHasVisibleStory(card.id, story);
+              const demoOnly = hasStory && !(story && story.chapters.length > 0) && !!demoStoryForCard(card.id);
               return (
                 <button
                   key={card.id}
                   type="button"
                   onClick={() => selectCard(card.id)}
                   disabled={busy}
-                  aria-label={`${card.name}${hasStory ? ", has a story" : ""}`}
+                  aria-label={`${card.name}${hasStory ? ", has a story" : ""}${demoOnly ? ", demo story" : ""}`}
                   className="flex h-full min-h-tap flex-col overflow-hidden rounded-lg border-2 border-rule bg-paper text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60"
                 >
                   <PersonPlaceholder card={card} />
@@ -631,6 +693,7 @@ export default function Home() {
                     <span className="mt-1 block text-xl font-semibold text-ink">{card.relation}</span>
                     <span className="mt-3 block min-h-[3.5rem] text-lg font-semibold text-pine">
                       {hasStory ? `Has a story. ${language.ui.hasStory}` : "\u00a0"}
+                      {demoOnly ? <span className="mt-1 block text-base font-semibold text-ink">Demo story</span> : null}
                     </span>
                   </span>
                 </button>
@@ -756,40 +819,69 @@ export default function Home() {
 
           {phase === "idle" && (
             <>
-              {selectedStory && selectedStory.chapters.length > 0 && (
+              {selectedView?.realFirst && selectedView.real && (
                 <div className="mt-8">
                   <button type="button" onClick={() => togglePlay(selected.id)} className={btnPrimary}>
                     {playingId === selected.id && isPlaying
                       ? `Stop listening. ${language.ui.stop}`
                       : `Listen to story. ${language.ui.listenStory}`}
                   </button>
-                  <p className="mt-3 text-lg font-semibold text-ink">{personStatusLabel(selectedStory)}</p>
-                  {selectedStory.audioWarning && (
+                  <p className="mt-3 text-lg font-semibold text-ink">{personStatusLabel(selectedView.real)}</p>
+                  {selectedView.real.audioWarning && (
                     <p className="mt-1 text-lg text-stop">
-                      {selectedStory.audioWarning === "silent"
+                      {selectedView.real.audioWarning === "silent"
                         ? "This recording sounded very quiet."
                         : "This recording was very short."}
                     </p>
                   )}
-                  {selectedStory.transcript && (
+                  {selectedView.real.transcript && (
                     <div className="mt-5 rounded-lg border border-rule px-5 py-4">
                       <p className="text-lg font-semibold text-ink">
-                        {selectedStory.mockTranscript
+                        {selectedView.real.mockTranscript
                           ? "Practice words. Not a real AI transcript."
                           : "AI-generated transcript"}
                       </p>
-                      <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedStory.transcript}</p>
+                      <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedView.real.transcript}</p>
                     </div>
                   )}
-                  {selectedStory.status === "ai_failed" && (
+                  {selectedView.real.status === "ai_failed" && (
                     <button
                       type="button"
-                      onClick={() => void transcribeStory(selectedStory)}
+                      onClick={() => {
+                        const real = selectedView.real;
+                        if (real) void transcribeStory(real);
+                      }}
                       className={`${btnQuiet} mt-4`}
                     >
                       Retry transcript. {language.ui.tryAgain}
                     </button>
                   )}
+                </div>
+              )}
+
+              {selectedView?.demo && (
+                <div className="mt-8 rounded-lg border-2 border-rule bg-pine-soft px-5 py-5">
+                  <p className="font-display text-3xl font-medium text-ink">{selectedView.demo.label}</p>
+                  <p className="mt-2 text-lg text-ink">{selectedView.demo.disclaimer}</p>
+                  {selectedView.realFirst && (
+                    <p className="mt-2 text-lg text-ink">Your recording is shown first. This demo stays beside it.</p>
+                  )}
+                  <button type="button" onClick={() => void toggleDemoListen()} className={`${btnPrimary} mt-5`}>
+                    {playingId === "demo-story" && isPlaying
+                      ? `Stop listening. ${language.ui.stop}`
+                      : "Listen to demo story"}
+                  </button>
+                  {playingId === "demo-story" && demoVoiceSource === "bulbul" && (
+                    <p className="mt-3 text-lg font-semibold text-ink">AI-generated voice</p>
+                  )}
+                  {playingId === "demo-story" && demoVoiceSource === "speech" && (
+                    <p className="mt-3 text-lg font-semibold text-ink">Browser voice. AI voice was unavailable.</p>
+                  )}
+                  <div className="mt-5 rounded-lg border border-rule bg-paper px-5 py-4">
+                    <p className="text-lg font-semibold text-ink">Demo transcript. AI-generated from synthetic speech.</p>
+                    <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedView.demo.transcript}</p>
+                    <p className="mt-3 text-lg text-ink">English gloss for search: {selectedView.demo.englishGloss}</p>
+                  </div>
                 </div>
               )}
 
@@ -800,7 +892,7 @@ export default function Home() {
               >
                 Tell a story. {language.ui.tellStory}
               </button>
-              {selectedStory && (
+              {selectedView?.real && (
                 <p className="mt-3 text-lg text-ink">
                   Recording again replaces the previous story on this photo.
                 </p>

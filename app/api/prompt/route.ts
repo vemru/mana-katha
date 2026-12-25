@@ -5,6 +5,7 @@ import { handlePromptRequest } from "@/lib/prompt";
 // Bulbul TTS: POST https://api.sarvam.ai/text-to-speech
 // model bulbul:v4-flash (v3 fallback), pace 0.9, cached per language+text.
 // No key / Bulbul failure -> { fallback: true } so the elder flow uses speechSynthesis.
+// kind=demo_story speaks the locked development seed text (server-chosen, cached).
 
 export const runtime = "nodejs";
 

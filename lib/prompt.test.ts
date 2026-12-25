@@ -154,6 +154,40 @@ describe("handlePromptRequest", () => {
     assert.equal(calls, 1);
   });
 
+  it("synthesizes the server-chosen demo story text and caches it", async () => {
+    const bodies: unknown[] = [];
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body ?? "{}")));
+      return new Response(JSON.stringify({ request_id: "r-demo", audios: [WAV_B64] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const first = await handlePromptRequest(jsonRequest({ language_code: "te-IN", kind: "demo_story" }), {
+      apiKey: "test-key",
+      fetchImpl,
+    });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get("content-type"), "audio/wav");
+    assert.equal(first.headers.get("x-prompt-cached"), "0");
+
+    const second = await handlePromptRequest(jsonRequest({ language_code: "hi-IN", kind: "demo_story" }), {
+      apiKey: "test-key",
+      fetchImpl,
+    });
+    assert.equal(second.status, 200);
+    assert.equal(second.headers.get("x-prompt-cached"), "1");
+    assert.equal(bodies.length, 1);
+
+    const sent = bodies[0] as { language_code?: string; text?: string };
+    assert.equal(sent.language_code, "te-IN");
+    assert.equal(
+      sent.text,
+      "నా చిన్నప్పుడు మా ఊరిలో ఒక పెద్ద మామిడి చెట్టు ఉండేది. వేసవిలో మేమందరం దాని కింద కూర్చుని కథలు చెప్పుకునేవాళ్ళం.",
+    );
+  });
+
   it("returns fallback JSON when Bulbul fails so the elder flow can use speechSynthesis", async () => {
     const res = await handlePromptRequest(jsonRequest({ language_code: "hi-IN", kind: "story" }), {
       apiKey: "test-key",

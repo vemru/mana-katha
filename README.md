@@ -6,7 +6,7 @@
 
 - **Hackathon:** Sarvam Year-End Hackathon (25–30 Dec 2026)
 - **Track:** Call Family More
-- **Status:** Day 1 prototype live at https://mana-katha.vercel.app (public repo: github.com/vemru/mana-katha): young-side language picker (10 Bulbul Indian languages, default Telugu) → tap photo → Bulbul spoken prompt (browser speech fallback) → record → original saved in IndexedDB → mock (no key) or real Saaras transcript → playback + search. Real-phone + Amma test still pending.
+- **Status:** Day 1 prototype live at https://mana-katha.vercel.app (public repo: github.com/vemru/mana-katha): young-side language picker (10 Bulbul Indian languages, default Telugu) → tap photo → Bulbul spoken prompt (browser speech fallback) → record → original saved in IndexedDB → mock (no key) or real Saaras transcript → playback + search. Elder One also shows a clearly labelled **Demo story** (synthetic Telugu mango-tree seed) so development and judges can open a complete story without recording. A real IndexedDB recording on Elder One is shown first; the demo never overwrites it. Real-phone + Amma test still pending.
 
 ## The problem
 Family photos and voice notes live in separate apps, buried under WhatsApp forwards, with no lasting story attached. Meanwhile, across generations and migration, children often half-understand their mother tongue and miss the cultural meaning behind words, customs, and old photographs — leaving mothers to translate their own culture over and over.
@@ -45,6 +45,7 @@ Family photos and voice notes live in separate apps, buried under WhatsApp forwa
 - **Tests:** `npm test` (language catalog, prompt cache/fallback; no live Sarvam calls).
 - **Phone mic test:** browsers only allow microphone on `localhost` or HTTPS. Open https://mana-katha.vercel.app on the phone (HTTPS), allow the microphone, tap a photo → Tell a story. (Plain `http://<lan-ip>:3000` on a phone loads the page but Chrome blocks the mic there.)
 - **Live demo URL:** https://mana-katha.vercel.app (Vercel Hobby, ₹0; `SARVAM_API_KEY` is set in Vercel env, never in the repo).
+- **Demo story:** Elder One includes a labelled development seed (synthetic voice, no personal info). Search `mango`, `mango tree`, or `మామిడి` to find it. Listen uses cached Bulbul TTS of the seed text, with browser speech if TTS is unavailable. A recording saved on this device is shown first and is never replaced by the demo.
 
 ## Privacy & safety
 - Private per-family space; expiring, revocable invite links redeemed on button press (`HttpOnly` cookie).
