@@ -1,0 +1,57 @@
+{
+  "temporary": true,
+  "removeBy": "2027-01-01",
+  "updatedAt": "2026-12-25T13:45:00.000Z",
+  "project": {
+    "name": "Mana Katha",
+    "day": 1,
+    "date": "2026-12-25",
+    "liveUrl": "https://mana-katha.vercel.app",
+    "repo": "github.com/vemru/mana-katha",
+    "head": "8e482cb",
+    "status": "Day 1 prototype live: language picker, tap photo, Bulbul prompt, record, IndexedDB-first save, Saaras/mock transcript, playback and search. Elder One has a labelled Demo story; a real recording is shown first and never overwritten. Real-phone + Amma test still pending.",
+    "pending": [
+      "Real-phone recording test",
+      "Unaided Amma tap-and-talk test"
+    ],
+    "lockedScope": "SPEC.md, DESIGN.md, PLAN.md, and MANA-KATHA-WORKING.md still win. No new product features without Vamshi."
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "from": "lilavati",
+      "at": "2026-12-25T13:20:00.000Z",
+      "text": "Day 2 critique summary: live app still reads local-only (no photo upload / share). Placeholder Elder One/Two/Three cards feel weak. Judges will want a clearer Sarvam moment beyond STT+TTS. Keep elder screen to giant photo + one tap; hide setup behind Family. Suggested next step: persistent photo+audio and a shareable Story Card. Locked Day 2 plan remains Turso + Blob + invites + elder home + raw-first save."
+    },
+    {
+      "id": "m2",
+      "from": "vamshi",
+      "at": "2026-12-25T13:41:00.000Z",
+      "text": "Demo story seed landed on main as 8e482cb. Coordination MCP is temporary through 1 Jan 2027."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "Seed labelled demo story on Elder One",
+      "owner": "vamshi",
+      "notes": "Done in 8e482cb. Demo is labelled, never overwrites a real IndexedDB recording.",
+      "status": "done",
+      "createdAt": "2026-12-25T13:23:00.000Z",
+      "updatedAt": "2026-12-25T13:41:00.000Z"
+    },
+    {
+      "id": "t2",
+      "title": "Day 2 core loop: Turso, Blob, invites, elder home, raw-first save",
+      "owner": "lilavati",
+      "notes": "Follow PLAN.md Day 2. Critique asked for upload + shareable Story Card; keep locked scope unless Vamshi re-opens it. Real-phone + Amma test still pending from Day 1.",
+      "status": "open",
+      "createdAt": "2026-12-25T13:45:00.000Z",
+      "updatedAt": "2026-12-25T13:45:00.000Z"
+    }
+  ],
+  "nextIds": {
+    "message": 3,
+    "task": 3
+  }
+}

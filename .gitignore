@@ -9,3 +9,5 @@ next-env.d.ts
 *.local
 .DS_Store
 .vercel
+.coordination/*.lock
+.coordination/*.tmp
