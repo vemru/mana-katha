@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fileForSaaras } from "@/lib/audio-format";
 import { getAllStories, saveStory, type SavedStory } from "@/lib/db";
 import {
   DEFAULT_LANGUAGE,
@@ -38,6 +39,8 @@ const btnStop =
   "flex min-h-[5.5rem] w-full items-center justify-center rounded-lg bg-stop px-6 text-center text-3xl font-semibold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-ink";
 const btnQuiet =
   "flex min-h-tap w-full items-center justify-center rounded-lg border-2 border-ink bg-paper px-6 text-center text-xl font-semibold text-ink focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60";
+const btnCall =
+  "flex min-h-[4.5rem] w-full items-center justify-center rounded-lg bg-pine px-6 text-center text-2xl font-semibold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-ink";
 
 const CHAPTER_MS = 27_000;
 const MAX_CHAPTERS = 2; // <=60s total, safely under Saaras 30s/request cap
@@ -63,30 +66,23 @@ function pickMimeType(): string {
   return "";
 }
 
-function extForMime(mime: string): string {
-  if (mime.includes("mp4")) return "mp4";
-  if (mime.includes("aac")) return "aac";
-  if (mime.includes("ogg")) return "ogg";
-  return "webm";
-}
-
 function fmt(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function statusLabel(story: SavedStory): string {
-  if (story.status === "ai_failed") return "Transcript failed. Recording saved.";
-  if (story.status === "ai_ready") return "AI transcript ready";
-  if (story.mockTranscript) return "Saved. Mock transcript (AI not connected yet).";
-  return "Saved. Waiting for transcript.";
+function personStatusLabel(story: SavedStory): string {
+  if (story.status === "ai_failed") return "The words could not be written. Your voice is saved.";
+  if (story.status === "ai_ready") return "The words are ready.";
+  if (story.mockTranscript) return "Your voice is saved. Practice words are shown below.";
+  return "Your voice is saved. The words are not ready yet.";
 }
 
 function PersonPlaceholder({ card, large }: { card: CardDef; large?: boolean }) {
   return (
     <span
-      className={`flex w-full items-center justify-center ${large ? "h-64 sm:h-72" : "h-52 sm:h-60"}`}
+      className={`flex w-full shrink-0 items-center justify-center ${large ? "h-64 sm:h-72" : "h-52 sm:h-60"}`}
       style={{ background: card.wash }}
       aria-hidden="true"
     >
@@ -396,13 +392,12 @@ export default function Home() {
 
   const transcribeStory = useCallback(async (story: SavedStory) => {
     setPhase("transcribing");
-    const ext = extForMime(story.mimeType);
     try {
       const parts: string[] = [];
       let sawMock = false;
       for (let i = 0; i < story.chapters.length; i++) {
         const blob = story.chapters[i];
-        const file = new File([blob], `chapter-${i + 1}.${ext}`, { type: blob.type || story.mimeType || "audio/webm" });
+        const file = await fileForSaaras(blob, `chapter-${i + 1}`, story.mimeType);
         const form = new FormData();
         form.append("file", file);
         form.append("language_code", languageRef.current);
@@ -414,10 +409,14 @@ export default function Home() {
         if (data?.mock) sawMock = true;
         if (typeof data?.transcript === "string" && data.transcript) parts.push(data.transcript);
       }
+      const joined = parts.join(" ").trim();
+      if (!sawMock && !joined) {
+        throw new Error("The words could not be written. Your voice is saved.");
+      }
       const updated: SavedStory = {
         ...story,
         // Mock text is identical per chapter; show it once, labelled as mock.
-        transcript: sawMock ? (parts[0] ?? null) : parts.join(" ").trim() || null,
+        transcript: sawMock ? (parts[0] ?? null) : joined,
         mockTranscript: sawMock,
         // A mock is NOT a real AI success: keep raw_saved so nothing is faked.
         status: sawMock ? "raw_saved" : "ai_ready",
@@ -603,7 +602,7 @@ export default function Home() {
           <header>
             <h1 className="font-display text-5xl font-medium tracking-tight text-ink">Mana Katha</h1>
             <p className="mt-4 text-2xl font-semibold text-ink">Tap a photo</p>
-            <p className="mt-1 text-xl text-mute">{language.ui.tapPhoto}</p>
+            <p className="mt-1 text-xl font-semibold text-ink">{language.ui.tapPhoto}</p>
             <p className="mt-3 max-w-md text-lg text-mute">Tap a photo, then tell its story in your own voice.</p>
           </header>
 
@@ -613,7 +612,7 @@ export default function Home() {
             </p>
           )}
 
-          <section aria-label="Family photos" className="mt-10 grid gap-6 sm:grid-cols-3">
+          <section aria-label="Family photos" className="mt-10 grid items-stretch gap-6 sm:grid-cols-3">
             {visibleCards.map((card) => {
               const story = stories[card.id];
               const hasStory = !!story && story.chapters.length > 0;
@@ -624,18 +623,15 @@ export default function Home() {
                   onClick={() => selectCard(card.id)}
                   disabled={busy}
                   aria-label={`${card.name}${hasStory ? ", has a story" : ""}`}
-                  className="min-h-tap overflow-hidden rounded-lg border-2 border-rule bg-paper text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60"
+                  className="flex h-full min-h-tap flex-col overflow-hidden rounded-lg border-2 border-rule bg-paper text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60"
                 >
                   <PersonPlaceholder card={card} />
-                  <span className="block px-5 pb-5 pt-4">
+                  <span className="flex flex-1 flex-col px-5 pb-5 pt-4">
                     <span className="block font-display text-3xl font-medium text-ink">{card.name}</span>
-                    <span className="mt-1 block text-xl text-mute">{card.relation}</span>
-                    {hasStory && (
-                      <span className="mt-3 block text-lg font-semibold text-pine">
-                        Has a story. {language.ui.hasStory}
-                      </span>
-                    )}
-                    {story && <span className="mt-2 block text-lg text-mute">{statusLabel(story)}</span>}
+                    <span className="mt-1 block text-xl font-semibold text-ink">{card.relation}</span>
+                    <span className="mt-3 block min-h-[3.5rem] text-lg font-semibold text-pine">
+                      {hasStory ? `Has a story. ${language.ui.hasStory}` : "\u00a0"}
+                    </span>
                   </span>
                 </button>
               );
@@ -646,13 +642,13 @@ export default function Home() {
             <p className="mt-8 text-xl font-semibold text-ink">No story found for “{search.trim()}”.</p>
           )}
 
-          <a href="tel:" className={`${btnQuiet} mt-10`}>
+          <a href="tel:" className={`${btnCall} mt-10`}>
             Call them. {language.ui.callThem}
           </a>
 
           <section aria-label="Young side setup" className="mt-16 border-t border-rule pt-8">
             <p className="text-xl font-semibold text-ink">Elder language</p>
-            <p className="mt-1 text-lg text-mute">
+            <p className="mt-1 text-lg text-ink">
               Choose the language for the spoken prompt. Saved on this device. Default is Telugu.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Elder language">
@@ -669,7 +665,7 @@ export default function Home() {
                     }`}
                   >
                     <span className="block text-xl font-semibold text-ink">{lang.nativeName}</span>
-                    <span className="block text-lg text-mute">{lang.englishName}</span>
+                    <span className="block text-lg text-ink">{lang.englishName}</span>
                   </button>
                 );
               })}
@@ -686,7 +682,7 @@ export default function Home() {
               placeholder="Search a name or a word from a story"
               className="mt-3 min-h-tap w-full rounded-lg border-2 border-rule bg-paper px-4 text-xl text-ink placeholder:text-mute focus:border-pine focus:outline-none focus-visible:ring-4 focus-visible:ring-pine"
             />
-            <p className="mt-3 text-lg text-mute">
+            <p className="mt-3 text-lg text-ink">
               Prototype: recordings stay only on this device. No account, no photo upload.
             </p>
           </section>
@@ -703,7 +699,7 @@ export default function Home() {
 
           <PersonPlaceholder card={selected} large />
           <h2 className="mt-6 font-display text-4xl font-medium text-ink">{selected.name}</h2>
-          <p className="mt-1 text-xl text-mute">{selected.relation}</p>
+          <p className="mt-1 text-xl font-semibold text-ink">{selected.relation}</p>
 
           {notice && selectedId === selected.id && (
             <div
@@ -728,10 +724,10 @@ export default function Home() {
           {phase === "prompting" && (
             <div className="mt-8">
               <p className="text-3xl font-semibold text-ink">Listen. Get ready to talk.</p>
-              <p className="mt-2 text-xl text-mute">
+              <p className="mt-2 text-xl text-ink">
                 {language.ui.listenPrompt} {language.ui.getReady}
               </p>
-              {promptSource === "bulbul" && <p className="mt-3 text-lg font-semibold text-mute">AI-generated voice</p>}
+              {promptSource === "bulbul" && <p className="mt-3 text-lg font-semibold text-ink">AI-generated voice</p>}
               <button type="button" onClick={skipPrompt} className={`${btnQuiet} mt-8`}>
                 Skip listening. {language.ui.skip}
               </button>
@@ -743,7 +739,7 @@ export default function Home() {
               <p className="text-3xl font-semibold text-stop" aria-live="polite">
                 Recording {fmt(elapsedSec)}
               </p>
-              <p className="mt-2 text-xl text-mute">
+              <p className="mt-2 text-xl text-ink">
                 Part {chapter} of {MAX_CHAPTERS}. Tell the story of this photo now.
               </p>
               <button type="button" onClick={stopRecording} className={`${btnStop} mt-8`}>
@@ -767,7 +763,7 @@ export default function Home() {
                       ? `Stop listening. ${language.ui.stop}`
                       : `Listen to story. ${language.ui.listenStory}`}
                   </button>
-                  <p className="mt-3 text-lg font-semibold text-ink">{statusLabel(selectedStory)}</p>
+                  <p className="mt-3 text-lg font-semibold text-ink">{personStatusLabel(selectedStory)}</p>
                   {selectedStory.audioWarning && (
                     <p className="mt-1 text-lg text-stop">
                       {selectedStory.audioWarning === "silent"
@@ -777,9 +773,9 @@ export default function Home() {
                   )}
                   {selectedStory.transcript && (
                     <div className="mt-5 rounded-lg border border-rule px-5 py-4">
-                      <p className="text-lg font-semibold text-mute">
+                      <p className="text-lg font-semibold text-ink">
                         {selectedStory.mockTranscript
-                          ? "Mock transcript. AI-generated (prototype, not real)."
+                          ? "Practice words. Not a real AI transcript."
                           : "AI-generated transcript"}
                       </p>
                       <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedStory.transcript}</p>
@@ -805,7 +801,7 @@ export default function Home() {
                 Tell a story. {language.ui.tellStory}
               </button>
               {selectedStory && (
-                <p className="mt-3 text-lg text-mute">
+                <p className="mt-3 text-lg text-ink">
                   Recording again replaces the previous story on this photo.
                 </p>
               )}

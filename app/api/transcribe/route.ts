@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fileForSaaras } from "@/lib/audio-format";
 import { saarasLanguageHint } from "@/lib/languages";
 
 // Server-side only. SARVAM_API_KEY lives in env, never in browser or repo.
@@ -16,7 +17,10 @@ export async function POST(req: NextRequest) {
   try {
     const form = await req.formData();
     const f = form.get("file");
-    if (f instanceof File) file = f;
+    if (f instanceof Blob && f.size > 0) {
+      const stem = f instanceof File && f.name ? f.name.replace(/\.[^.]+$/, "") : "recording";
+      file = await fileForSaaras(f, stem || "recording", f.type);
+    }
     languageHint = saarasLanguageHint(form.get("language_code"));
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
@@ -60,10 +64,7 @@ export async function POST(req: NextRequest) {
 
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const msg =
-      data && typeof data === "object" && "error" in data
-        ? String((data as { error?: { message?: string } }).error?.message ?? "Transcription failed.")
-        : "Transcription failed.";
+    const msg = sarvamErrorMessage(data);
     // 402/429/5xx etc: client keeps raw_saved audio playable and offers Retry.
     return NextResponse.json({ error: msg }, { status: 502 });
   }
@@ -78,4 +79,16 @@ export async function POST(req: NextRequest) {
       : null;
 
   return NextResponse.json({ mock: false, status: "ok", transcript, language_code: languageCode });
+}
+
+function sarvamErrorMessage(data: unknown): string {
+  if (!data || typeof data !== "object") return "Transcription failed.";
+  const rec = data as { error?: unknown; detail?: unknown };
+  if (typeof rec.detail === "string" && rec.detail.trim()) return rec.detail;
+  if (typeof rec.error === "string" && rec.error.trim()) return rec.error;
+  if (rec.error && typeof rec.error === "object" && "message" in rec.error) {
+    const message = (rec.error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return "Transcription failed.";
 }

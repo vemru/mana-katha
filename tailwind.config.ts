@@ -11,7 +11,7 @@ const config: Config = {
       colors: {
         paper: "#F3F0E8",
         ink: "#1C1915",
-        mute: "#5C564C",
+        mute: "#3A342C",
         rule: "#D4CDC0",
         pine: "#234840",
         "pine-soft": "#E3EBE7",
