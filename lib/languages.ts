@@ -13,6 +13,8 @@ export interface LanguageUi {
   hasStory: string;
   listenPrompt: string;
   getReady: string;
+  callThem: string;
+  back: string;
 }
 
 export interface LanguageDef {
@@ -56,6 +58,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "కథ ఉంది",
       listenPrompt: "వినండి…",
       getReady: "మాట్లాడటానికి సిద్ధంగా ఉండండి.",
+      callThem: "వారిని పిలవండి",
+      back: "వెనక్కి",
     },
   },
   {
@@ -80,6 +84,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "कहानी है",
       listenPrompt: "सुनिए…",
       getReady: "बोलने के लिए तैयार रहिए।",
+      callThem: "उन्हें कॉल करें",
+      back: "वापस",
     },
   },
   {
@@ -104,6 +110,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "கதை உள்ளது",
       listenPrompt: "கேளுங்கள்…",
       getReady: "பேசத் தயாராக இருங்கள்.",
+      callThem: "அவர்களை அழைக்கவும்",
+      back: "பின்",
     },
   },
   {
@@ -128,6 +136,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "ಕಥೆ ಇದೆ",
       listenPrompt: "ಕೇಳಿ…",
       getReady: "ಮಾತನಾಡಲು ಸಿದ್ಧರಾಗಿ.",
+      callThem: "ಅವರನ್ನು ಕರೆ ಮಾಡಿ",
+      back: "ಹಿಂದೆ",
     },
   },
   {
@@ -152,6 +162,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "കഥയുണ്ട്",
       listenPrompt: "കേൾക്കൂ…",
       getReady: "സംസാരിക്കാൻ തയ്യാറാകൂ.",
+      callThem: "അവരെ വിളിക്കൂ",
+      back: "തിരികെ",
     },
   },
   {
@@ -176,6 +188,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "कहाणी आहे",
       listenPrompt: "ऐका…",
       getReady: "बोलण्यासाठी तयार रहा.",
+      callThem: "त्यांना कॉल करा",
+      back: "मागे",
     },
   },
   {
@@ -200,6 +214,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "গল্প আছে",
       listenPrompt: "শুনুন…",
       getReady: "বলার জন্য তৈরি থাকুন।",
+      callThem: "তাদের কল করুন",
+      back: "ফিরে যান",
     },
   },
   {
@@ -224,6 +240,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "વાર્તા છે",
       listenPrompt: "સાંભળો…",
       getReady: "બોલવા માટે તૈયાર રહો.",
+      callThem: "તેમને કૉલ કરો",
+      back: "પાછા",
     },
   },
   {
@@ -248,6 +266,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "ਕਹਾਣੀ ਹੈ",
       listenPrompt: "ਸੁਣੋ…",
       getReady: "ਬੋਲਣ ਲਈ ਤਿਆਰ ਰਹੋ।",
+      callThem: "ਉਨ੍ਹਾਂ ਨੂੰ ਕਾਲ ਕਰੋ",
+      back: "ਵਾਪਸ",
     },
   },
   {
@@ -272,6 +292,8 @@ export const LANGUAGES: LanguageDef[] = [
       hasStory: "କାହାଣୀ ଅଛି",
       listenPrompt: "ଶୁଣନ୍ତୁ…",
       getReady: "କହିବା ପାଇଁ ପ୍ରସ୍ତୁତ ରୁହନ୍ତୁ।",
+      callThem: "ସେମାନଙ୍କୁ କଲ୍ କରନ୍ତୁ",
+      back: "ପଛକୁ",
     },
   },
 ];

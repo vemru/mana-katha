@@ -4,8 +4,8 @@
   "description": "Every family's story, in Amma's own voice. (Prototype)",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fffbeb",
-  "theme_color": "#92400e",
+  "background_color": "#F3F0E8",
+  "theme_color": "#234840",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

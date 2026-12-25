@@ -22,15 +22,22 @@ interface CardDef {
   id: string;
   name: string;
   relation: string;
-  bg: string;
-  silhouette: string;
+  wash: string;
+  mark: string;
 }
 
 const CARDS: CardDef[] = [
-  { id: "elder-1", name: "Elder One", relation: "Family elder", bg: "#f59e0b", silhouette: "#92400e" },
-  { id: "elder-2", name: "Elder Two", relation: "Family elder", bg: "#0ea5e9", silhouette: "#075985" },
-  { id: "elder-3", name: "Elder Three", relation: "Family elder", bg: "#34d399", silhouette: "#065f46" },
+  { id: "elder-1", name: "Elder One", relation: "Family elder", wash: "#E7E0D4", mark: "1" },
+  { id: "elder-2", name: "Elder Two", relation: "Family elder", wash: "#DCE3DF", mark: "2" },
+  { id: "elder-3", name: "Elder Three", relation: "Family elder", wash: "#E4DDD6", mark: "3" },
 ];
+
+const btnPrimary =
+  "flex min-h-[4.5rem] w-full items-center justify-center rounded-lg bg-pine px-6 text-center text-2xl font-semibold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-ink disabled:opacity-60";
+const btnStop =
+  "flex min-h-[5.5rem] w-full items-center justify-center rounded-lg bg-stop px-6 text-center text-3xl font-semibold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-ink";
+const btnQuiet =
+  "flex min-h-tap w-full items-center justify-center rounded-lg border-2 border-ink bg-paper px-6 text-center text-xl font-semibold text-ink focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60";
 
 const CHAPTER_MS = 27_000;
 const MAX_CHAPTERS = 2; // <=60s total, safely under Saaras 30s/request cap
@@ -70,20 +77,21 @@ function fmt(sec: number): string {
 }
 
 function statusLabel(story: SavedStory): string {
-  if (story.status === "ai_failed") return "Transcript failed · recording saved";
+  if (story.status === "ai_failed") return "Transcript failed. Recording saved.";
   if (story.status === "ai_ready") return "AI transcript ready";
-  if (story.mockTranscript) return "Saved · mock transcript (AI not connected yet)";
-  return "Saved · waiting for transcript";
+  if (story.mockTranscript) return "Saved. Mock transcript (AI not connected yet).";
+  return "Saved. Waiting for transcript.";
 }
 
-function PersonPlaceholder({ card }: { card: CardDef }) {
+function PersonPlaceholder({ card, large }: { card: CardDef; large?: boolean }) {
   return (
-    <svg viewBox="0 0 300 190" className="h-36 w-full sm:h-44" aria-hidden="true" role="presentation">
-      <rect width="300" height="190" fill={card.bg} />
-      <circle cx="238" cy="42" r="22" fill="#fef3c7" />
-      <circle cx="150" cy="78" r="34" fill={card.silhouette} />
-      <path d="M62 190c10-52 44-78 88-78s78 26 88 78z" fill={card.silhouette} />
-    </svg>
+    <span
+      className={`flex w-full items-center justify-center ${large ? "h-64 sm:h-72" : "h-52 sm:h-60"}`}
+      style={{ background: card.wash }}
+      aria-hidden="true"
+    >
+      <span className="font-display text-7xl font-medium text-ink">{card.mark}</span>
+    </span>
   );
 }
 
@@ -124,8 +132,6 @@ export default function Home() {
   const playUrlsRef = useRef<Map<string, string[]>>(new Map());
   const playIndexRef = useRef(0);
   const playingIdRef = useRef<string | null>(null);
-
-  const panelRef = useRef<HTMLDivElement | null>(null);
 
   /* ---------------- load saved stories (survive reload) ---------------- */
   useEffect(() => {
@@ -171,16 +177,18 @@ export default function Home() {
   const busy = phase !== "idle";
   const language = getLanguage(languageCode);
 
-  const scrollPanelIntoView = useCallback(() => {
-    requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }, []);
-
   function selectCard(id: string) {
     if (busy) return;
     stopPlayback();
     setSelectedId(id);
     setNotice(null);
-    scrollPanelIntoView();
+  }
+
+  function goHome() {
+    if (busy) return;
+    stopPlayback();
+    setSelectedId(null);
+    setNotice(null);
   }
 
   const speakBrowser = useCallback((text: string, lang: string, awaitEnd: boolean): Promise<void> => {
@@ -589,77 +597,119 @@ export default function Home() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6">
-      <header className="text-center">
-        <h1 className="text-5xl font-extrabold tracking-tight text-amber-900">Mana Katha</h1>
-        <p className="mt-3 text-2xl font-semibold text-stone-800">Tap a photo · {language.ui.tapPhoto}</p>
-        <p className="mt-1 text-lg text-stone-600">Tap a photo, then tell its story in your own voice.</p>
-      </header>
+    <main className="mx-auto w-full max-w-lg px-5 pb-20 pt-10 sm:max-w-3xl sm:px-8">
+      {!selected && (
+        <>
+          <header>
+            <h1 className="font-display text-5xl font-medium tracking-tight text-ink">Mana Katha</h1>
+            <p className="mt-4 text-2xl font-semibold text-ink">Tap a photo</p>
+            <p className="mt-1 text-xl text-mute">{language.ui.tapPhoto}</p>
+            <p className="mt-3 max-w-md text-lg text-mute">Tap a photo, then tell its story in your own voice.</p>
+          </header>
 
-      {loadError && (
-        <p role="alert" className="mt-6 rounded-2xl bg-red-700 px-5 py-4 text-xl font-semibold text-white">
-          Saved stories could not be loaded on this device/browser.
-        </p>
-      )}
+          {loadError && (
+            <p role="alert" className="mt-8 rounded-lg bg-stop px-5 py-4 text-xl font-semibold text-white">
+              Saved stories could not be loaded on this device or browser.
+            </p>
+          )}
 
-      {/* Elder home: 3 huge photo cards, no typing / password / menu */}
-      <section aria-label="Family photos" className="mt-8 grid gap-5 sm:grid-cols-3">
-        {visibleCards.map((card) => {
-          const story = stories[card.id];
-          const hasStory = !!story && story.chapters.length > 0;
-          const isSelected = selectedId === card.id;
-          return (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => selectCard(card.id)}
-              disabled={busy}
-              aria-pressed={isSelected}
-              aria-label={`${card.name}${hasStory ? ", has a story" : ""}`}
-              className={`min-h-56 overflow-hidden rounded-3xl border-4 bg-white text-left shadow-md transition focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700 disabled:opacity-60 ${
-                isSelected ? "border-amber-800" : "border-stone-300"
-              }`}
-            >
-              <span className="block">
-                <PersonPlaceholder card={card} />
-              </span>
-              <span className="block px-5 pb-5 pt-3">
-                <span className="block text-3xl font-extrabold text-stone-900">{card.name}</span>
-                <span className="mt-1 block text-xl text-stone-700">{card.relation}</span>
-                {hasStory && (
-                  <span className="mt-3 inline-block rounded-full bg-green-700 px-4 py-2 text-lg font-bold text-white">
-                    ✓ Has a story · {language.ui.hasStory}
+          <section aria-label="Family photos" className="mt-10 grid gap-6 sm:grid-cols-3">
+            {visibleCards.map((card) => {
+              const story = stories[card.id];
+              const hasStory = !!story && story.chapters.length > 0;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => selectCard(card.id)}
+                  disabled={busy}
+                  aria-label={`${card.name}${hasStory ? ", has a story" : ""}`}
+                  className="min-h-tap overflow-hidden rounded-lg border-2 border-rule bg-paper text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60"
+                >
+                  <PersonPlaceholder card={card} />
+                  <span className="block px-5 pb-5 pt-4">
+                    <span className="block font-display text-3xl font-medium text-ink">{card.name}</span>
+                    <span className="mt-1 block text-xl text-mute">{card.relation}</span>
+                    {hasStory && (
+                      <span className="mt-3 block text-lg font-semibold text-pine">
+                        Has a story. {language.ui.hasStory}
+                      </span>
+                    )}
+                    {story && <span className="mt-2 block text-lg text-mute">{statusLabel(story)}</span>}
                   </span>
-                )}
-                {story && (
-                  <span className="mt-2 block text-base font-medium text-stone-600">{statusLabel(story)}</span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </section>
+                </button>
+              );
+            })}
+          </section>
 
-      {q && visibleCards.length === 0 && (
-        <p className="mt-6 text-center text-xl font-semibold text-stone-700">
-          No story found for “{search.trim()}”.
-        </p>
+          {q && visibleCards.length === 0 && (
+            <p className="mt-8 text-xl font-semibold text-ink">No story found for “{search.trim()}”.</p>
+          )}
+
+          <a href="tel:" className={`${btnQuiet} mt-10`}>
+            Call them. {language.ui.callThem}
+          </a>
+
+          <section aria-label="Young side setup" className="mt-16 border-t border-rule pt-8">
+            <p className="text-xl font-semibold text-ink">Elder language</p>
+            <p className="mt-1 text-lg text-mute">
+              Choose the language for the spoken prompt. Saved on this device. Default is Telugu.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Elder language">
+              {LANGUAGES.map((lang) => {
+                const selectedLang = languageCode === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => chooseLanguage(lang.code)}
+                    aria-pressed={selectedLang}
+                    className={`min-h-tap rounded-lg border-2 px-3 py-3 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-pine ${
+                      selectedLang ? "border-pine bg-pine-soft" : "border-rule bg-paper"
+                    }`}
+                  >
+                    <span className="block text-xl font-semibold text-ink">{lang.nativeName}</span>
+                    <span className="block text-lg text-mute">{lang.englishName}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <label htmlFor="story-search" className="mt-10 block text-xl font-semibold text-ink">
+              Find a story
+            </label>
+            <input
+              id="story-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search a name or a word from a story"
+              className="mt-3 min-h-tap w-full rounded-lg border-2 border-rule bg-paper px-4 text-xl text-ink placeholder:text-mute focus:border-pine focus:outline-none focus-visible:ring-4 focus-visible:ring-pine"
+            />
+            <p className="mt-3 text-lg text-mute">
+              Prototype: recordings stay only on this device. No account, no photo upload.
+            </p>
+          </section>
+        </>
       )}
 
-      {/* Selected card panel: listen / tell / stop — huge targets only */}
       {selected && (
-        <section
-          ref={panelRef}
-          aria-label={`Story for ${selected.name}`}
-          className="mt-8 rounded-3xl border-4 border-amber-800 bg-white p-5 shadow-md sm:p-7"
-        >
-          <h2 className="text-4xl font-extrabold text-stone-900">{selected.name}</h2>
+        <section aria-label={`Story for ${selected.name}`}>
+          {phase === "idle" && (
+            <button type="button" onClick={goHome} className={`${btnQuiet} mb-8`}>
+              Back to photos. {language.ui.back}
+            </button>
+          )}
+
+          <PersonPlaceholder card={selected} large />
+          <h2 className="mt-6 font-display text-4xl font-medium text-ink">{selected.name}</h2>
+          <p className="mt-1 text-xl text-mute">{selected.relation}</p>
 
           {notice && selectedId === selected.id && (
             <div
               role="status"
-              className={`mt-5 rounded-2xl px-5 py-4 text-xl font-semibold ${
-                notice.kind === "saved" ? "bg-green-100 text-green-900" : "bg-red-100 text-red-900"
+              className={`mt-6 rounded-lg px-5 py-4 text-xl font-semibold ${
+                notice.kind === "saved" ? "bg-pine-soft text-pine" : "bg-[#F3E4E2] text-stop"
               }`}
             >
               {notice.text}
@@ -667,91 +717,81 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => void startRecordFlow(selected)}
-                  className="mt-4 block min-h-16 w-full rounded-2xl bg-amber-800 px-6 text-2xl font-bold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
+                  className={`${btnPrimary} mt-4`}
                 >
-                  Try again · {language.ui.tryAgain}
+                  Try again. {language.ui.tryAgain}
                 </button>
               )}
             </div>
           )}
 
           {phase === "prompting" && (
-            <div className="mt-6">
-              <p className="text-3xl font-bold text-stone-900">Listen… get ready to talk.</p>
-              <p className="mt-1 text-xl text-stone-600">
+            <div className="mt-8">
+              <p className="text-3xl font-semibold text-ink">Listen. Get ready to talk.</p>
+              <p className="mt-2 text-xl text-mute">
                 {language.ui.listenPrompt} {language.ui.getReady}
               </p>
-              {promptSource === "bulbul" && (
-                <p className="mt-2 text-base font-semibold text-stone-500">AI-generated voice</p>
-              )}
-              <button
-                type="button"
-                onClick={skipPrompt}
-                className="mt-5 min-h-20 w-full rounded-2xl bg-stone-800 px-6 text-3xl font-bold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700"
-              >
-                Skip listening · {language.ui.skip}
+              {promptSource === "bulbul" && <p className="mt-3 text-lg font-semibold text-mute">AI-generated voice</p>}
+              <button type="button" onClick={skipPrompt} className={`${btnQuiet} mt-8`}>
+                Skip listening. {language.ui.skip}
               </button>
             </div>
           )}
 
           {phase === "recording" && (
-            <div className="mt-6">
-              <p className="text-3xl font-bold text-red-800" aria-live="polite">
-                ● Recording… {fmt(elapsedSec)} <span className="text-xl font-semibold text-stone-600">(part {chapter} of {MAX_CHAPTERS})</span>
+            <div className="mt-8">
+              <p className="text-3xl font-semibold text-stop" aria-live="polite">
+                Recording {fmt(elapsedSec)}
               </p>
-              <p className="mt-1 text-xl text-stone-700">Tell the story of this photo now.</p>
-              <button
-                type="button"
-                onClick={stopRecording}
-                className="mt-5 min-h-24 w-full rounded-2xl bg-red-700 px-6 text-4xl font-extrabold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
-              >
-                Stop · {language.ui.stop}
+              <p className="mt-2 text-xl text-mute">
+                Part {chapter} of {MAX_CHAPTERS}. Tell the story of this photo now.
+              </p>
+              <button type="button" onClick={stopRecording} className={`${btnStop} mt-8`}>
+                Stop. {language.ui.stop}
               </button>
             </div>
           )}
 
           {(phase === "saving" || phase === "transcribing") && (
-            <p className="mt-6 text-3xl font-bold text-stone-900" aria-live="polite">
-              {phase === "saving" ? "Saving your voice…" : "Writing the words… your voice is already saved."}
+            <p className="mt-8 text-3xl font-semibold text-ink" aria-live="polite">
+              {phase === "saving" ? "Saving your voice…" : "Writing the words. Your voice is already saved."}
             </p>
           )}
 
           {phase === "idle" && (
             <>
               {selectedStory && selectedStory.chapters.length > 0 && (
-                <div className="mt-6">
-                  <button
-                    type="button"
-                    onClick={() => togglePlay(selected.id)}
-                    className="min-h-24 w-full rounded-2xl bg-green-700 px-6 text-4xl font-extrabold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
-                  >
+                <div className="mt-8">
+                  <button type="button" onClick={() => togglePlay(selected.id)} className={btnPrimary}>
                     {playingId === selected.id && isPlaying
-                      ? `Stop listening · ${language.ui.stop}`
-                      : `▶ Listen to story · ${language.ui.listenStory}`}
+                      ? `Stop listening. ${language.ui.stop}`
+                      : `Listen to story. ${language.ui.listenStory}`}
                   </button>
-                  <p className="mt-3 text-lg font-semibold text-stone-700">{statusLabel(selectedStory)}</p>
+                  <p className="mt-3 text-lg font-semibold text-ink">{statusLabel(selectedStory)}</p>
                   {selectedStory.audioWarning && (
-                    <p className="mt-1 text-lg text-red-800">
+                    <p className="mt-1 text-lg text-stop">
                       {selectedStory.audioWarning === "silent"
                         ? "This recording sounded very quiet."
                         : "This recording was very short."}
                     </p>
                   )}
                   {selectedStory.transcript && (
-                    <div className="mt-4 rounded-2xl bg-amber-100 p-5">
-                      <p className="text-base font-bold uppercase tracking-wide text-amber-900">
-                        {selectedStory.mockTranscript ? "Mock transcript — AI-generated (prototype, not real)" : "AI-generated transcript"}
+                    <div className="mt-5 rounded-lg border border-rule px-5 py-4">
+                      <p className="text-lg font-semibold text-mute">
+                        {selectedStory.mockTranscript
+                          ? "Mock transcript. AI-generated (prototype, not real)."
+                          : "AI-generated transcript"}
                       </p>
-                      <p className="mt-2 text-2xl leading-relaxed text-stone-900">{selectedStory.transcript}</p>
+                      <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedStory.transcript}</p>
                     </div>
                   )}
                   {selectedStory.status === "ai_failed" && (
                     <button
                       type="button"
                       onClick={() => void transcribeStory(selectedStory)}
-                      className="mt-4 min-h-16 w-full rounded-2xl bg-stone-800 px-6 text-2xl font-bold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700"
+                      className={`${btnQuiet} mt-4`}
                     >
-                      Retry transcript · {language.ui.tryAgain}
+                      Retry transcript. {language.ui.tryAgain}
                     </button>
                   )}
                 </div>
@@ -760,12 +800,14 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => void startRecordFlow(selected)}
-                className="mt-6 min-h-24 w-full rounded-2xl bg-amber-700 px-6 text-4xl font-extrabold text-white focus:outline-none focus-visible:ring-8 focus-visible:ring-stone-900"
+                className={`${btnPrimary} mt-8 min-h-[5.5rem] text-3xl`}
               >
-                🎙 Tell a story · {language.ui.tellStory}
+                Tell a story. {language.ui.tellStory}
               </button>
               {selectedStory && (
-                <p className="mt-2 text-base text-stone-500">Recording again replaces the previous story on this photo (prototype).</p>
+                <p className="mt-3 text-lg text-mute">
+                  Recording again replaces the previous story on this photo.
+                </p>
               )}
             </>
           )}
@@ -789,48 +831,6 @@ export default function Home() {
           }
         }}
       />
-
-      {/* Young side: language setup + find a story. Elder home stays tap-and-talk only. */}
-      <section aria-label="Young side setup" className="mt-12 border-t-4 border-stone-300 pt-6">
-        <p className="text-xl font-bold text-stone-800">Young side · Elder language</p>
-        <p className="mt-1 text-base text-stone-600">
-          Choose the language for the spoken prompt. Saved on this device. Default is Telugu.
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Elder language">
-          {LANGUAGES.map((lang) => {
-            const selectedLang = languageCode === lang.code;
-            return (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => chooseLanguage(lang.code)}
-                aria-pressed={selectedLang}
-                className={`min-h-16 rounded-2xl border-4 px-3 py-3 text-left focus:outline-none focus-visible:ring-8 focus-visible:ring-amber-700 ${
-                  selectedLang ? "border-amber-800 bg-amber-100" : "border-stone-300 bg-white"
-                }`}
-              >
-                <span className="block text-xl font-extrabold text-stone-900">{lang.nativeName}</span>
-                <span className="block text-sm font-semibold text-stone-600">{lang.englishName}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <label htmlFor="story-search" className="mt-8 block text-xl font-bold text-stone-800">
-          Young side · Find a story
-        </label>
-        <input
-          id="story-search"
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search a name or a word from a story…"
-          className="mt-3 min-h-14 w-full rounded-2xl border-2 border-stone-400 bg-white px-4 text-xl text-stone-900 placeholder:text-stone-500 focus:border-amber-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-700"
-        />
-        <p className="mt-2 text-base text-stone-600">
-          Prototype: recordings stay only on this device (browser storage). No account, no upload of photos.
-        </p>
-      </section>
     </main>
   );
 }
