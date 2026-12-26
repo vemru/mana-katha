@@ -667,6 +667,17 @@ export default function Home() {
             <p className="mt-5 text-2xl font-semibold text-ink">Tap a face</p>
             <p className="mt-1 text-xl font-semibold text-ink">{language.ui.tapPhoto}</p>
             <p className="mt-3 max-w-md text-lg text-ink">Tap a face, then tell its story in your own voice.</p>
+            <p className="mt-5 text-lg font-semibold text-ink">Tell the story in your language</p>
+            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-label="Languages for the spoken prompt">
+              {LANGUAGES.map((lang) => (
+                <li
+                  key={lang.code}
+                  className={`text-xl font-semibold ${languageCode === lang.code ? "text-pine" : "text-ink"}`}
+                >
+                  {lang.nativeName}
+                </li>
+              ))}
+            </ul>
           </header>
 
           {loadError && (
@@ -715,8 +726,9 @@ export default function Home() {
             Call them. {language.ui.callThem}
           </a>
 
-          <section aria-label="Young side setup" className="mt-16 border-t border-rule pt-8">
-            <p className="text-xl font-semibold text-ink">Elder language</p>
+          <section aria-label="Family setup" className="mt-16 rounded-2xl border-2 border-rule bg-[#EFEAE0] px-5 py-8">
+            <p className="font-display text-3xl font-medium text-ink">For family</p>
+            <p className="mt-4 text-xl font-semibold text-ink">Elder language</p>
             <p className="mt-1 text-lg text-ink">
               Choose the language for the spoken prompt. Saved on this device. Default is Telugu.
             </p>
