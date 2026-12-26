@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FamilyPortrait, type PortraitId } from "@/components/family-portrait";
 import { fileForSaaras } from "@/lib/audio-format";
 import {
-  DEMO_STORY,
   cardHasVisibleStory,
   demoSearchText,
   demoStoryForCard,
@@ -113,7 +112,7 @@ export default function Home() {
   const [loadError, setLoadError] = useState(false);
   const [languageCode, setLanguageCode] = useState(DEFAULT_LANGUAGE);
   const [promptSource, setPromptSource] = useState<"bulbul" | "speech" | null>(null);
-  const [demoVoiceSource, setDemoVoiceSource] = useState<"bulbul" | "speech" | null>(null);
+  const [demoVoiceSource, setDemoVoiceSource] = useState<"sample" | "bulbul" | "speech" | null>(null);
 
   // Recording refs (recorder/stream must survive re-renders untouched).
   const streamRef = useRef<MediaStream | null>(null);
@@ -369,37 +368,26 @@ export default function Home() {
     playingIdRef.current = "demo-story";
     setPlayingId("demo-story");
     setIsPlaying(true);
-    setDemoVoiceSource(null);
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20000);
-      try {
-        const res = await fetch("/api/prompt", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ language_code: DEMO_STORY.languageCode, kind: "demo_story" }),
-          signal: ctrl.signal,
-        });
-        const type = res.headers.get("content-type") ?? "";
-        if (res.ok && type.includes("audio")) {
-          const blob = await res.blob();
-          if (blob.size > 0 && playingIdRef.current === "demo-story") {
-            setDemoVoiceSource("bulbul");
-            await playBulbulClip(blob, true, 45000);
-            if (playingIdRef.current === "demo-story") stopPlayback();
-            return;
-          }
-        }
-      } finally {
-        clearTimeout(timer);
+    setDemoVoiceSource("sample");
+    const audio = new Audio("/sample-story.mp3");
+    promptAudioRef.current = audio;
+    audio.onended = () => {
+      if (playingIdRef.current === "demo-story") stopPlayback();
+    };
+    audio.onerror = () => {
+      if (playingIdRef.current === "demo-story") {
+        stopPlayback();
+        setNotice({ kind: "error", text: "Could not play the sample story on this device." });
       }
+    };
+    try {
+      await audio.play();
     } catch {
-      /* fall through to browser speech */
+      if (playingIdRef.current === "demo-story") {
+        stopPlayback();
+        setNotice({ kind: "error", text: "Could not play the sample story on this device." });
+      }
     }
-    if (playingIdRef.current !== "demo-story") return;
-    setDemoVoiceSource("speech");
-    await speakBrowser(DEMO_STORY.transcript, DEMO_STORY.speechLang, true, 45000);
-    if (playingIdRef.current === "demo-story") stopPlayback();
   }
 
   /* ---------------- recording ---------------- */
@@ -894,11 +882,9 @@ export default function Home() {
                       ? `Stop listening. ${language.ui.stop}`
                       : "Listen to sample story"}
                   </button>
-                  {playingId === "demo-story" && demoVoiceSource === "bulbul" && (
-                    <p className="mt-3 text-lg font-semibold text-ink">Computer voice, not a family member.</p>
-                  )}
-                  {playingId === "demo-story" && demoVoiceSource === "speech" && (
-                    <p className="mt-3 text-lg font-semibold text-ink">Phone voice. The usual spoken voice was unavailable.</p>
+                  <p className="mt-2 text-lg font-semibold text-ink">Sample computer voice, not a family member.</p>
+                  {playingId === "demo-story" && demoVoiceSource === "sample" && (
+                    <p className="mt-2 text-lg text-ink">Playing sample audio.</p>
                   )}
                   <div className="mt-5 rounded-lg border border-rule bg-paper px-5 py-4">
                     <p className="text-lg font-semibold text-ink">Words from the sample</p>
