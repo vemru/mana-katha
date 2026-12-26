@@ -781,7 +781,7 @@ export default function Home() {
           <div className="overflow-hidden rounded-2xl border-[8px] border-[#F7F1E6] shadow-[0_10px_24px_rgba(28,25,21,0.08)]">
             <PersonPortrait card={selected} large pulse={phase === "recording"} />
           </div>
-          <h2 className="mt-6 font-display text-4xl font-medium text-ink">{selected.name}</h2>
+          <h2 className="mt-4 font-display text-4xl font-medium text-ink">{selected.name}</h2>
           <p className="mt-1 text-xl font-semibold text-ink">{selected.relation}</p>
 
           {notice && selectedId === selected.id && (
@@ -820,15 +820,15 @@ export default function Home() {
           )}
 
           {phase === "recording" && (
-            <div className="mt-8 text-center">
+            <div className="mt-4 text-center">
               <p className="text-xl font-semibold text-stop">Recording</p>
-              <p className="mt-2 font-display text-7xl font-medium tabular-nums tracking-tight text-ink" aria-live="polite">
+              <p className="mt-1 font-display text-6xl font-medium tabular-nums tracking-tight text-ink" aria-live="polite">
                 {fmt(elapsedSec)}
               </p>
-              <p className="mt-3 text-xl text-ink">
+              <p className="mt-2 text-xl text-ink">
                 Part {chapter} of {MAX_CHAPTERS}. Tell the story of this photo now.
               </p>
-              <button type="button" onClick={stopRecording} className={`${btnStop} mt-8 min-h-[6rem] text-3xl`}>
+              <button type="button" onClick={stopRecording} className={`${btnStop} mt-5 min-h-[5.5rem] text-3xl`}>
                 Stop. {language.ui.stop}
               </button>
             </div>

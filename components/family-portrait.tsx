@@ -13,7 +13,7 @@ export function FamilyPortrait({ portrait, wash, large, pulse }: FamilyPortraitP
   return (
     <span
       className={`relative flex w-full shrink-0 items-end justify-center overflow-hidden ${
-        large ? "h-72 sm:h-80" : "h-60 sm:h-64"
+        large ? "h-56 sm:h-72" : "h-60 sm:h-64"
       }`}
       style={{ background: wash }}
       aria-hidden="true"
