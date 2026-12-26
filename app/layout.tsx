@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Noto_Sans } from "next/font/google";
+import { Fraunces, Noto_Sans, Noto_Sans_Telugu } from "next/font/google";
 import "./globals.css";
 
 const display = Fraunces({
@@ -12,6 +12,13 @@ const sans = Noto_Sans({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "600", "700"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const telugu = Noto_Sans_Telugu({
+  subsets: ["telugu"],
+  weight: ["400", "600", "700"],
+  variable: "--font-telugu",
   display: "swap",
 });
 
@@ -31,7 +38,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable} ${telugu.variable}`}>
       <body>{children}</body>
     </html>
   );

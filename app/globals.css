@@ -10,6 +10,22 @@ body {
   @apply bg-paper font-sans text-lg leading-relaxed text-ink antialiased;
 }
 
+@keyframes record-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 0.9;
+  }
+}
+
+.record-pulse {
+  animation: record-pulse 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

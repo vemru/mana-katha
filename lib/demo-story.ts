@@ -4,13 +4,13 @@ export const DEMO_CARD_ID = "elder-1";
 
 export const DEMO_STORY = {
   cardId: DEMO_CARD_ID,
-  label: "Demo story",
+  label: "Sample story",
   languageCode: "te-IN",
   speechLang: "te-IN",
   transcript:
     "నా చిన్నప్పుడు మా ఊరిలో ఒక పెద్ద మామిడి చెట్టు ఉండేది. వేసవిలో మేమందరం దాని కింద కూర్చుని కథలు చెప్పుకునేవాళ్ళం.",
   englishGloss: "mango tree",
-  disclaimer: "Demo story for development. Synthetic voice. Not a real elder recording.",
+  disclaimer: "Sample story. This is a made-up story for trying the app. It is not a family recording.",
 } as const;
 
 export type DemoStory = typeof DEMO_STORY;
@@ -20,7 +20,7 @@ export function demoStoryForCard(cardId: string): DemoStory | null {
 }
 
 export function demoSearchText(): string {
-  return [DEMO_STORY.label, DEMO_STORY.transcript, DEMO_STORY.englishGloss, "mango", "మామిడి"].join(" ");
+  return [DEMO_STORY.label, "Demo story", DEMO_STORY.transcript, DEMO_STORY.englishGloss, "mango", "మామిడి"].join(" ");
 }
 
 export function textMatchesQuery(query: string, haystack: string): boolean {

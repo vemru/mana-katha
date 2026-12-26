@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FamilyPortrait, type PortraitId } from "@/components/family-portrait";
 import { fileForSaaras } from "@/lib/audio-format";
 import {
   DEMO_STORY,
@@ -32,13 +33,13 @@ interface CardDef {
   name: string;
   relation: string;
   wash: string;
-  mark: string;
+  portrait: PortraitId;
 }
 
 const CARDS: CardDef[] = [
-  { id: "elder-1", name: "Elder One", relation: "Family elder", wash: "#E7E0D4", mark: "1" },
-  { id: "elder-2", name: "Elder Two", relation: "Family elder", wash: "#DCE3DF", mark: "2" },
-  { id: "elder-3", name: "Elder Three", relation: "Family elder", wash: "#E4DDD6", mark: "3" },
+  { id: "elder-1", name: "Amma", relation: "అమ్మ", wash: "#E8CDB4", portrait: "amma" },
+  { id: "elder-2", name: "Thatha", relation: "తాత", wash: "#D5DCC8", portrait: "thatha" },
+  { id: "elder-3", name: "Nani & Nana", relation: "నానమ్మ, తాతయ్య", wash: "#E4D0C8", portrait: "nani-nana" },
 ];
 
 const btnPrimary =
@@ -87,16 +88,16 @@ function personStatusLabel(story: SavedStory): string {
   return "Your voice is saved. The words are not ready yet.";
 }
 
-function PersonPlaceholder({ card, large }: { card: CardDef; large?: boolean }) {
-  return (
-    <span
-      className={`flex w-full shrink-0 items-center justify-center ${large ? "h-64 sm:h-72" : "h-52 sm:h-60"}`}
-      style={{ background: card.wash }}
-      aria-hidden="true"
-    >
-      <span className="font-display text-7xl font-medium text-ink">{card.mark}</span>
-    </span>
-  );
+function PersonPortrait({
+  card,
+  large,
+  pulse,
+}: {
+  card: CardDef;
+  large?: boolean;
+  pulse?: boolean;
+}) {
+  return <FamilyPortrait portrait={card.portrait} wash={card.wash} large={large} pulse={pulse} />;
 }
 
 export default function Home() {
@@ -652,19 +653,20 @@ export default function Home() {
     if (!q) return true;
     const story = stories[card.id];
     if (!cardHasVisibleStory(card.id, story)) return false;
-    const hay = [card.name, story?.transcript ?? "", demoStoryForCard(card.id) ? demoSearchText() : ""].join(" ");
+    const hay = [card.name, card.relation, story?.transcript ?? "", demoStoryForCard(card.id) ? demoSearchText() : ""].join(" ");
     return textMatchesQuery(q, hay);
   });
 
   return (
-    <main className="mx-auto w-full max-w-lg px-5 pb-20 pt-10 sm:max-w-3xl sm:px-8">
+    <main className="mx-auto w-full max-w-lg px-5 pb-20 pt-8 sm:max-w-3xl sm:px-8">
       {!selected && (
         <>
           <header>
-            <h1 className="font-display text-5xl font-medium tracking-tight text-ink">Mana Katha</h1>
-            <p className="mt-4 text-2xl font-semibold text-ink">Tap a photo</p>
+            <p className="text-xl font-semibold text-pine">Welcome home</p>
+            <h1 className="mt-2 font-display text-5xl font-medium tracking-tight text-ink">Mana Katha</h1>
+            <p className="mt-5 text-2xl font-semibold text-ink">Tap a face</p>
             <p className="mt-1 text-xl font-semibold text-ink">{language.ui.tapPhoto}</p>
-            <p className="mt-3 max-w-md text-lg text-mute">Tap a photo, then tell its story in your own voice.</p>
+            <p className="mt-3 max-w-md text-lg text-ink">Tap a face, then tell its story in your own voice.</p>
           </header>
 
           {loadError && (
@@ -673,7 +675,7 @@ export default function Home() {
             </p>
           )}
 
-          <section aria-label="Family photos" className="mt-10 grid items-stretch gap-6 sm:grid-cols-3">
+          <section aria-label="Family photos" className="mt-8 grid items-stretch gap-6 sm:grid-cols-3">
             {visibleCards.map((card) => {
               const story = stories[card.id];
               const hasStory = cardHasVisibleStory(card.id, story);
@@ -684,16 +686,20 @@ export default function Home() {
                   type="button"
                   onClick={() => selectCard(card.id)}
                   disabled={busy}
-                  aria-label={`${card.name}${hasStory ? ", has a story" : ""}${demoOnly ? ", demo story" : ""}`}
-                  className="flex h-full min-h-tap flex-col overflow-hidden rounded-lg border-2 border-rule bg-paper text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60"
+                  aria-label={`${card.name}${hasStory ? ", has a story" : ""}${demoOnly ? ", sample story" : ""}`}
+                  className="flex h-full min-h-[4.5rem] flex-col overflow-hidden rounded-2xl border-2 border-rule bg-paper text-left shadow-[0_10px_24px_rgba(28,25,21,0.08)] focus:outline-none focus-visible:ring-4 focus-visible:ring-pine disabled:opacity-60"
                 >
-                  <PersonPlaceholder card={card} />
+                  <span className="block p-3 pb-0">
+                    <span className="block overflow-hidden rounded-xl border-[6px] border-[#F7F1E6]">
+                      <PersonPortrait card={card} />
+                    </span>
+                  </span>
                   <span className="flex flex-1 flex-col px-5 pb-5 pt-4">
                     <span className="block font-display text-3xl font-medium text-ink">{card.name}</span>
                     <span className="mt-1 block text-xl font-semibold text-ink">{card.relation}</span>
                     <span className="mt-3 block min-h-[3.5rem] text-lg font-semibold text-pine">
                       {hasStory ? `Has a story. ${language.ui.hasStory}` : "\u00a0"}
-                      {demoOnly ? <span className="mt-1 block text-base font-semibold text-ink">Demo story</span> : null}
+                      {demoOnly ? <span className="mt-1 block text-lg font-semibold text-ink">Sample story</span> : null}
                     </span>
                   </span>
                 </button>
@@ -746,7 +752,7 @@ export default function Home() {
               className="mt-3 min-h-tap w-full rounded-lg border-2 border-rule bg-paper px-4 text-xl text-ink placeholder:text-mute focus:border-pine focus:outline-none focus-visible:ring-4 focus-visible:ring-pine"
             />
             <p className="mt-3 text-lg text-ink">
-              Prototype: recordings stay only on this device. No account, no photo upload.
+              Stories stay on this phone. No account is needed.
             </p>
           </section>
         </>
@@ -760,7 +766,9 @@ export default function Home() {
             </button>
           )}
 
-          <PersonPlaceholder card={selected} large />
+          <div className="overflow-hidden rounded-2xl border-[8px] border-[#F7F1E6] shadow-[0_10px_24px_rgba(28,25,21,0.08)]">
+            <PersonPortrait card={selected} large pulse={phase === "recording"} />
+          </div>
           <h2 className="mt-6 font-display text-4xl font-medium text-ink">{selected.name}</h2>
           <p className="mt-1 text-xl font-semibold text-ink">{selected.relation}</p>
 
@@ -790,7 +798,9 @@ export default function Home() {
               <p className="mt-2 text-xl text-ink">
                 {language.ui.listenPrompt} {language.ui.getReady}
               </p>
-              {promptSource === "bulbul" && <p className="mt-3 text-lg font-semibold text-ink">AI-generated voice</p>}
+              {promptSource === "bulbul" && (
+                <p className="mt-3 text-lg font-semibold text-ink">Computer voice, not a family member.</p>
+              )}
               <button type="button" onClick={skipPrompt} className={`${btnQuiet} mt-8`}>
                 Skip listening. {language.ui.skip}
               </button>
@@ -798,14 +808,15 @@ export default function Home() {
           )}
 
           {phase === "recording" && (
-            <div className="mt-8">
-              <p className="text-3xl font-semibold text-stop" aria-live="polite">
-                Recording {fmt(elapsedSec)}
+            <div className="mt-8 text-center">
+              <p className="text-xl font-semibold text-stop">Recording</p>
+              <p className="mt-2 font-display text-7xl font-medium tabular-nums tracking-tight text-ink" aria-live="polite">
+                {fmt(elapsedSec)}
               </p>
-              <p className="mt-2 text-xl text-ink">
+              <p className="mt-3 text-xl text-ink">
                 Part {chapter} of {MAX_CHAPTERS}. Tell the story of this photo now.
               </p>
-              <button type="button" onClick={stopRecording} className={`${btnStop} mt-8`}>
+              <button type="button" onClick={stopRecording} className={`${btnStop} mt-8 min-h-[6rem] text-3xl`}>
                 Stop. {language.ui.stop}
               </button>
             </div>
@@ -838,8 +849,8 @@ export default function Home() {
                     <div className="mt-5 rounded-lg border border-rule px-5 py-4">
                       <p className="text-lg font-semibold text-ink">
                         {selectedView.real.mockTranscript
-                          ? "Practice words. Not a real AI transcript."
-                          : "AI-generated transcript"}
+                          ? "Practice words. These are not from the recording."
+                          : "Words from the recording"}
                       </p>
                       <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedView.real.transcript}</p>
                     </div>
@@ -853,7 +864,7 @@ export default function Home() {
                       }}
                       className={`${btnQuiet} mt-4`}
                     >
-                      Retry transcript. {language.ui.tryAgain}
+                      Try writing the words again. {language.ui.tryAgain}
                     </button>
                   )}
                 </div>
@@ -864,23 +875,23 @@ export default function Home() {
                   <p className="font-display text-3xl font-medium text-ink">{selectedView.demo.label}</p>
                   <p className="mt-2 text-lg text-ink">{selectedView.demo.disclaimer}</p>
                   {selectedView.realFirst && (
-                    <p className="mt-2 text-lg text-ink">Your recording is shown first. This demo stays beside it.</p>
+                    <p className="mt-2 text-lg text-ink">Your recording is shown first. This sample stays beside it.</p>
                   )}
                   <button type="button" onClick={() => void toggleDemoListen()} className={`${btnPrimary} mt-5`}>
                     {playingId === "demo-story" && isPlaying
                       ? `Stop listening. ${language.ui.stop}`
-                      : "Listen to demo story"}
+                      : "Listen to sample story"}
                   </button>
                   {playingId === "demo-story" && demoVoiceSource === "bulbul" && (
-                    <p className="mt-3 text-lg font-semibold text-ink">AI-generated voice</p>
+                    <p className="mt-3 text-lg font-semibold text-ink">Computer voice, not a family member.</p>
                   )}
                   {playingId === "demo-story" && demoVoiceSource === "speech" && (
-                    <p className="mt-3 text-lg font-semibold text-ink">Browser voice. AI voice was unavailable.</p>
+                    <p className="mt-3 text-lg font-semibold text-ink">Phone voice. The usual spoken voice was unavailable.</p>
                   )}
                   <div className="mt-5 rounded-lg border border-rule bg-paper px-5 py-4">
-                    <p className="text-lg font-semibold text-ink">Demo transcript. AI-generated from synthetic speech.</p>
+                    <p className="text-lg font-semibold text-ink">Words from the sample</p>
                     <p className="mt-2 text-2xl leading-relaxed text-ink">{selectedView.demo.transcript}</p>
-                    <p className="mt-3 text-lg text-ink">English gloss for search: {selectedView.demo.englishGloss}</p>
+                    <p className="mt-3 text-lg text-ink">English word for search: {selectedView.demo.englishGloss}</p>
                   </div>
                 </div>
               )}

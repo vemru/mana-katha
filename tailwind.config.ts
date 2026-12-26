@@ -22,6 +22,7 @@ const config: Config = {
         sans: [
           "var(--font-sans)",
           "Noto Sans",
+          "var(--font-telugu)",
           "Noto Sans Telugu",
           "Noto Sans Devanagari",
           "Noto Sans Tamil",

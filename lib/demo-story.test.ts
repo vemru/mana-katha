@@ -11,18 +11,18 @@ import {
 } from "./demo-story.ts";
 
 describe("demo story seed", () => {
-  it("is a labelled Telugu mango-tree demo on Elder One only", () => {
+  it("is a labelled Telugu mango-tree sample on elder-1 only", () => {
     assert.equal(DEMO_CARD_ID, "elder-1");
     assert.equal(DEMO_STORY.cardId, "elder-1");
-    assert.equal(DEMO_STORY.label, "Demo story");
+    assert.equal(DEMO_STORY.label, "Sample story");
     assert.equal(DEMO_STORY.languageCode, "te-IN");
     assert.equal(
       DEMO_STORY.transcript,
       "నా చిన్నప్పుడు మా ఊరిలో ఒక పెద్ద మామిడి చెట్టు ఉండేది. వేసవిలో మేమందరం దాని కింద కూర్చుని కథలు చెప్పుకునేవాళ్ళం.",
     );
     assert.match(DEMO_STORY.englishGloss.toLowerCase(), /mango tree/);
-    assert.match(DEMO_STORY.disclaimer.toLowerCase(), /not a real elder/);
-    assert.equal(demoStoryForCard("elder-1")?.label, "Demo story");
+    assert.match(DEMO_STORY.disclaimer.toLowerCase(), /not a family recording/);
+    assert.equal(demoStoryForCard("elder-1")?.label, "Sample story");
     assert.equal(demoStoryForCard("elder-2"), null);
   });
 
@@ -31,11 +31,12 @@ describe("demo story seed", () => {
     assert.equal(textMatchesQuery("mango", hay), true);
     assert.equal(textMatchesQuery("mango tree", hay), true);
     assert.equal(textMatchesQuery("మామిడి", hay), true);
+    assert.equal(textMatchesQuery("Sample story", hay), true);
     assert.equal(textMatchesQuery("Demo story", hay), true);
     assert.equal(textMatchesQuery("unrelated-word", hay), false);
   });
 
-  it("treats Elder One as having a story even with no IndexedDB recording", () => {
+  it("treats elder-1 as having a story even with no IndexedDB recording", () => {
     assert.equal(cardHasVisibleStory("elder-1", undefined), true);
     assert.equal(cardHasVisibleStory("elder-2", undefined), false);
     assert.equal(
@@ -49,7 +50,7 @@ describe("demo story seed", () => {
     const withReal = personStoryView("elder-1", real);
     assert.equal(withReal.realFirst, true);
     assert.equal(withReal.real, real);
-    assert.equal(withReal.demo?.label, "Demo story");
+    assert.equal(withReal.demo?.label, "Sample story");
 
     const demoOnly = personStoryView("elder-1", undefined);
     assert.equal(demoOnly.realFirst, false);
